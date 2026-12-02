@@ -16,6 +16,8 @@ AMINO_ACIDS = "ACDEFGHIKLMNPQRSTVWY"
 HYDROPHOBIC = set("AVILMFWC")  # Standard classification
 
 SIZES = {"small": 12, "medium": 24, "large": 36, "huge": 50}
+# Experiment ladder: named by chain length so scaling charts read left -> right as n grows.
+SIZES.update({f"n{n}": n for n in (12, 18, 24, 36, 50)})
 
 # Standard literature HP benchmark sequences (Dill et al.)
 BENCHMARKS = {

@@ -12,26 +12,46 @@
 - **Complexity**: $\mathcal{O}(n)$ contact detection using a spatial hash map index. Parity bound calculation runs in $\mathcal{O}(n)$ time and $\mathcal{O}(1)$ auxiliary space.
 - **Alternatives tried / rejected**: Pairwise all-pairs distance checking ($\mathcal{O}(n^2)$) was rejected in favor of coordinate hash indexing ($\mathcal{O}(n)$).
 
-## 2026-11-19 — Algorithm 1: Systematic Pruned Branch & Bound / Beam Search
-- **What**: Incremental tree search that builds protein conformations residue-by-residue with symmetry-breaking, dynamic dead-end collision pruning, and parity-based contact upper bounding.
-- **Why**: Guarantees systematic exploration without revisiting invalid branches. Incorporating a beam filter ($W = 40$) keeps memory strictly linear and runtime polynomial while preserving high-quality hydrophobic core formation.
-- **Complexity**: Time $\mathcal{O}(W \cdot n)$ with beam width $W$; Space $\mathcal{O}(W \cdot n)$ storing current beam frontier states.
-- **Alternatives tried / rejected**: Unpruned depth-first search ($\mathcal{O}(3^n)$) blew up exponentially beyond $n = 15$.
+## 2026-11-19 — Algorithm 1: Beam Search
+- **What**: Level-by-level tree search with relative moves, collision pruning, mirror symmetry breaking (first non-F turn must be L) and a beam of $W = 40$ partial folds ranked by contacts, then compactness.
+- **Why**: Fast and deterministic, with polynomial time; a good fold for long chains and a warm start for B&B.
+- **Complexity**: Time $\mathcal{O}(W n^2)$ (the ranking computes $R_g^2$ in $\mathcal{O}(n)$); Space $\mathcal{O}(W \cdot n)$.
+- **Limitation**: The beam cut is not a safe reduction. On $n = 18$ it reaches $-6$, while the proven optimum is $-8$.
 
-## 2026-11-19 — Algorithm 2: Simulated Annealing with Pivot Moves & Corner Flips
+## 2026-12-02 — Algorithm 2: Exact Branch & Bound (replaces the "pruned beam search" that was labelled B&B)
+- **What was wrong**: The first version called the beam search "Branch & Bound", but its bound check could never fire: the incumbent only existed after the last level, so `pruned_bound` was always 0. All of its pruning came from collisions and the beam cut. The report claimed the parity bound pruned 39.4%, which was not true.
+- **What**: Depth-first B&B, warm-started with the Beam Search fold as the incumbent. Children are ordered by the contacts they gain right away. The bound is `contacts so far + future[k]`, capped by the global parity bound, where `future[k]` sums, over the remaining residues $j$, the most contacts $j$ can make with earlier residues (2, or 3 for the last residue, and never more than the earlier opposite-parity H residues at $i \le j-3$). There is a node budget of 300,000, and the result has a `proven_optimal` flag.
+- **Why**: It is the only method that can *prove* optimality. The bound is admissible (each contact is counted once, at its later residue), and this is checked against full enumeration in `test_future_capacity_is_admissible` and `test_branch_and_bound_matches_brute_force`.
+- **Effect**: Proves $-8$ on $n = 18$ in 32,305 nodes (1.0 s). Reaches the known optimum $-9$ on $n = 24$ (Beam Search: $-8$), with 473,709 subtrees cut by the bound.
+- **Complexity**: Worst case $\mathcal{O}(3^{n-2})$ nodes with $\mathcal{O}(1)$ work each; Space $\mathcal{O}(n)$ recursion plus the $\mathcal{O}(W n)$ warm start.
+- **Alternatives rejected**: Bound `2 × remaining H` alone (looser: it ignores parity and the last-residue case). No warm start (the bound cannot prune until the first complete fold is found deep in the tree).
+
+## 2026-12-02 — Experiments: 5 seeds and 5 chain lengths
+- **What**: $n = 12, 18, 24, 36, 50$; the stochastic algorithms run with seeds 0–4 (mean, best and std reported); the deterministic ones run once. The protein sequence is fixed per instance, so only the algorithm's randomness varies.
+- **Why**: A single seed made the SA/GA/Hybrid comparison depend on luck. For example, SA on $n = 50$ ranges from $-9$ to $-12$. Three sizes were too few points for a scaling chart.
+
+## 2026-11-19 — Algorithm 3: Simulated Annealing with Pivot Moves & Corner Flips
 - **What**: Stochastic local search using the Metropolis-Hastings criterion ($P(\text{accept}) = e^{-\Delta E / T}$) with 70% Madras-Sokal Pivot moves and 30% local corner flips (crankshaft moves).
 - **Why**: Pivot moves provide large ergodic jumps across folding conformational space, preventing the search from getting trapped in shallow local minima, while corner flips perform fine-grained local compactification.
 - **Complexity**: Time $\mathcal{O}(K \cdot n)$ where $K$ is total temperature steps; Space $\mathcal{O}(n)$ to store current and candidate coordinates.
 - **Alternatives tried / rejected**: Single-locus point mutations on relative move strings frequently break self-avoiding walk validity; pivot moves rotate entire subchains while preserving interior chain topology.
 
-## 2026-11-19 — Algorithm 3: Genetic Algorithm with Elitism & Tournament Selection
+## 2026-11-19 — Algorithm 4: Genetic Algorithm with Elitism & Tournament Selection
 - **What**: Population-based metaheuristic maintaining 50 candidate chromosomes, 1-point crossover, direction mutations, and elitism of the top 2 solutions.
 - **Why**: Explores multiple distinct basins of attraction simultaneously through recombination of partially folded hydrophobic motifs.
 - **Complexity**: Time $\mathcal{O}(G \cdot P \cdot n)$ where $G$ is generations and $P$ is population size; Space $\mathcal{O}(P \cdot n)$.
 - **Alternatives tried / rejected**: Pure random walk GA without collision penalties resulted in invalid conformations. Adding heavy collision penalty allowed smooth gradient guidance toward valid compact states.
 
-## 2026-11-19 — Algorithm 4: Hybrid Memetic Algorithm (GA + SA Local Polish)
+## 2026-11-19 — Algorithm 5: Hybrid Memetic Algorithm (GA + SA Local Polish)
 - **What**: Combined multi-stage pipeline: GA executes broad global exploration across generations to locate optimal topological basins, followed by a low-temperature Simulated Annealing quenching phase that polishes the structure to local optimality.
 - **Why**: Directly addresses the exploration vs exploitation trade-off: GA provides robust exploration without premature stagnation, while SA guarantees rapid local descent.
 - **Complexity**: Time $\mathcal{O}(G_{eff} \cdot P \cdot n + K_{sa} \cdot n)$; Space $\mathcal{O}(P \cdot n)$.
 - **Alternatives tried / rejected**: Pure local search alone often gets stuck in early sub-optimal compact folds with trapped polar residues.
+
+## 2026-12-02 — Program interface: input parameters, time limit, constraints, valid/invalid counts
+- **What**: `python tasks.py fold` (src/fold.py) takes a sequence (`--sequence`, `--hp` or `--length`), the energy parameters (`--contact`, `--collision`, `--compactness`), a time limit per algorithm (`--time-limit`) and an optional box constraint (`--max-side K`). It prints and saves the structure, the energy terms, explored / valid / invalid configurations, time, memory and a comparison table.
+- **Energy**: $E(S) = \epsilon_c \cdot \#HH + \lambda \cdot \#overlaps + w \cdot R_g^2$ (`lattice.energy_terms`). The defaults (-1, 1000, 0) are the classic HP model, so all earlier experiments are unchanged (checked: identical energies, states and pruning counts).
+- **Time limit**: each algorithm checks a wall clock and returns its best valid fold so far. Beam Search finishes the remaining levels with width 1, so it always returns a complete fold. B&B then reports `proven_optimal = False`. The hybrid gives at most 60% of the time to its GA stage.
+- **Constraint**: a partial fold's bounding box only grows, so Beam Search and B&B can prune a too-wide partial fold safely (`pruned_constraint`). SA, GA and the hybrid treat a fold outside the box as an invalid configuration.
+- **Valid / invalid counts**: every generated candidate is counted: tree children, SA proposals, GA chromosomes, baseline samples. A corner flip at a residue that is not a corner creates no configuration, so it is not counted.
+- **Limitation**: with `compactness > 0`, B&B's bound covers only the contact term, so optimality is not claimed.

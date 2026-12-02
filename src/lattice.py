@@ -146,6 +146,45 @@ def bounding_box_area(coords: List[Tuple[int, int]]) -> int:
     return width * height
 
 
+def bounding_box_sides(coords: List[Tuple[int, int]]) -> Tuple[int, int]:
+    """(width, height) of the smallest axis-aligned box around the fold, in lattice cells."""
+    xs = [c[0] for c in coords]
+    ys = [c[1] for c in coords]
+    return max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+
+
+def energy_terms(
+    hp: str,
+    coords: List[Tuple[int, int]],
+    contact: float = -1.0,
+    collision: float = 1000.0,
+    compactness: float = 0.0,
+) -> Dict[str, float]:
+    """E(S) = E_interaction + E_collision + E_structure, term by term.
+
+    - E_interaction = contact * (number of non-consecutive H-H lattice neighbours)   (contact < 0: attraction)
+    - E_collision   = collision * (number of residues sitting on an occupied cell)  (repulsion / overlap)
+    - E_structure   = compactness * Rg^2   (Rg^2 = squared radius of gyration; > 0 rewards compact folds)
+    An overlapping fold is invalid: only its collision term is reported (the other terms are undefined).
+    """
+    clashes = count_collisions(coords)
+    if clashes:
+        return {"interaction": 0.0, "collision": collision * clashes, "structure": 0.0,
+                "total": collision * clashes}
+    interaction = contact * len(hp_contacts(hp, coords))
+    structure = compactness * radius_of_gyration_sq(coords) if compactness else 0.0
+    return {"interaction": interaction, "collision": 0.0, "structure": structure,
+            "total": interaction + structure}
+
+
+def is_corner(coords: List[Tuple[int, int]], i: int) -> bool:
+    """True if residues i-1, i, i+1 form a right angle (a corner flip is possible there)."""
+    if i <= 0 or i >= len(coords) - 1:
+        return False
+    (ax, ay), (bx, by), (cx, cy) = coords[i - 1], coords[i], coords[i + 1]
+    return (bx - ax) * (cx - bx) + (by - ay) * (cy - by) == 0
+
+
 def theoretical_energy_lower_bound(hp: str) -> int:
     """Theoretical lower bound on energy based on bipartite lattice parity.
     

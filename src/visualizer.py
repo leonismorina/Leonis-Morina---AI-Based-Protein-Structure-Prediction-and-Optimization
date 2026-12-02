@@ -79,9 +79,9 @@ if __name__ == "__main__":
     import algorithms
     from vsi.measure import Meter
 
-    inst = generator.make_instance("medium", seed=42)
+    inst = generator.make_instance("n24", seed=0)
     meter = Meter()
-    res = algorithms.simulated_annealing(inst, meter)
+    res = algorithms.branch_and_bound(inst, meter)
     if res["valid"]:
-        plot_conformation(inst["hp"], res["coords"], title="Simulated Annealing Fold (Medium)", output_path="docs/diagrams/best_folded_structure.png")
+        plot_conformation(inst["hp"], res["coords"], title="Branch & Bound Fold (n = 24, known optimum E = -9)", output_path="docs/diagrams/best_folded_structure.png")
         print("Saved docs/diagrams/best_folded_structure.png")

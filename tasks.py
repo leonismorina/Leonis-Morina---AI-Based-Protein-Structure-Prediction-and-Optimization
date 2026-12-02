@@ -5,6 +5,7 @@
     python tasks.py data       download the official data files + evaluation code (listed in vsi.json)
     python tasks.py test       run tests (must stay green)
     python tasks.py run        run all algorithms on all instances -> results/metrics.csv
+    python tasks.py fold ...   fold ONE protein you give (sequence, energy params, time limit) -> structure + metrics
     python tasks.py plots      charts from results/ -> results/*.png
     python tasks.py visualize  diagrams (docs/DIAGRAMS.md + PNGs) and pictures of the instances
     python tasks.py report     refresh the automatic parts of the report (status, results table, charts)
@@ -60,6 +61,11 @@ def run(args):
     main(args)
 
 
+def fold(args):
+    from fold import main
+    main(args)
+
+
 def plots(_):
     from vsi import plots as p
     p.main()
@@ -88,7 +94,7 @@ def context(_):
     print(write_context(ROOT))
 
 
-COMMANDS = {f.__name__: f for f in (start, setup, data, test, run, plots, visualize, report, check, context)}
+COMMANDS = {f.__name__: f for f in (start, setup, data, test, run, fold, plots, visualize, report, check, context)}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
