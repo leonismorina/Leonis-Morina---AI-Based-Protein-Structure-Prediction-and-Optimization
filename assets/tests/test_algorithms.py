@@ -106,3 +106,12 @@ def test_branch_and_bound_proves_n18():
     result = algorithms.branch_and_bound(inst, Meter())
     assert result["proven_optimal"] is True
     assert result["energy"] == -8.0
+
+
+def test_hybrid_never_worse_than_beam_search():
+    for size in ("n18", "n24", "n36"):
+        inst = generator.make_instance(size, seed=0)
+        beam = algorithms.beam_search(inst, Meter())
+        for seed in range(3):
+            hybrid = algorithms.hybrid_memetic(dict(inst, seed=seed), Meter())
+            assert hybrid["valid"] and hybrid["energy"] <= beam["energy"]

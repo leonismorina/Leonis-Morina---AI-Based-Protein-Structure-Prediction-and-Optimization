@@ -311,6 +311,61 @@ def apply_corner_flip(
     return new_coords
 
 
+def _adjacent(a: Tuple[int, int], b: Tuple[int, int]) -> bool:
+    return abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1
+
+
+def _pull_forward(coords: List[Tuple[int, int]], i: int, side: int) -> Optional[List[Tuple[int, int]]]:
+    """Pull move on residue i towards residue i+1 (Lesh, Mitzenmacher & Whitesides, 2003).
+
+    L = a free cell next to p[i+1] and diagonal to p[i] (two choices: side 0 / 1).
+    C = p[i] + (L - p[i+1]) completes the square p[i], p[i+1], L, C.
+    Residue i moves to L. If C is where residue i-1 already is, that is all. Otherwise residue i-1
+    moves to C, and residues i-2, i-3, ... follow the chain (each takes the old position of the
+    residue two places ahead) until the chain is connected again.
+    Only O(1) cells must be free, so the move works inside compact folds, where pivots collide.
+    """
+    n = len(coords)
+    if i < 0 or i >= n - 1:
+        return None
+    pi, pn = coords[i], coords[i + 1]
+    bx, by = pn[0] - pi[0], pn[1] - pi[1]              # bond i -> i+1
+    px, py = (-by, bx) if side == 0 else (by, -bx)       # one of the two perpendicular directions
+    L = (pn[0] + px, pn[1] + py)
+    C = (pi[0] + px, pi[1] + py)
+    occupied = set(coords)
+    if L in occupied:
+        return None
+    new = list(coords)
+    new[i] = L
+    if i == 0:
+        return new                                       # end residue: just moves to L
+    if C == coords[i - 1]:
+        return new
+    if C in occupied:
+        return None
+    new[i - 1] = C
+    j = i - 2
+    while j >= 0 and not _adjacent(new[j], new[j + 1]):
+        new[j] = coords[j + 2]
+        j -= 1
+    return new if is_valid_walk(new) else None
+
+
+def apply_pull_move(
+    coords: List[Tuple[int, int]], i: int, choice: int
+) -> Optional[List[Tuple[int, int]]]:
+    """Pull move (validity preserving). choice in 0..3: bit 0 = which of the two L cells,
+    bit 1 = pull towards the end of the chain (0) or towards its start (1, done on the reversed chain).
+    Returns the new valid fold, or None if the needed cells are occupied."""
+    side, backwards = choice & 1, choice >> 1
+    if not backwards:
+        return _pull_forward(coords, i, side)
+    rev = coords[::-1]
+    moved = _pull_forward(rev, len(coords) - 1 - i, side)
+    return moved[::-1] if moved is not None else None
+
+
 # ============================================================================
 # Visualisation
 # ============================================================================

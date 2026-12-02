@@ -64,3 +64,27 @@ def test_ascii_visualisation():
     text = lattice.format_ascii_lattice(hp, coords)
     assert "H" in text
     assert "P" in text
+
+
+def test_pull_move_keeps_chain_valid():
+    import random
+    rng = random.Random(5)
+    moved = 0
+    for _ in range(300):
+        n = rng.randint(3, 30)
+        coords = [(i, 0) for i in range(n)]
+        for _ in range(30):
+            new = lattice.apply_pull_move(coords, rng.randint(0, n - 1), rng.randint(0, 3))
+            if new is None:
+                continue
+            assert len(new) == n and lattice.is_valid_walk(new)
+            assert all(abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1 for a, b in zip(new, new[1:]))
+            coords, moved = new, moved + 1
+    assert moved > 1000
+
+
+def test_pull_move_works_in_a_compact_fold():
+    # 3x3 snake: pivots inside it collide, but a pull move on the end can still move it
+    snake = [(0, 0), (1, 0), (2, 0), (2, 1), (1, 1), (0, 1), (0, 2), (1, 2), (2, 2)]
+    results = [lattice.apply_pull_move(snake, 8, c) for c in range(4)]
+    assert any(r is not None and r != snake for r in results)

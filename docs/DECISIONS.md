@@ -30,7 +30,7 @@
 - **What**: $n = 12, 18, 24, 36, 50$; the stochastic algorithms run with seeds 0–4 (mean, best and std reported); the deterministic ones run once. The protein sequence is fixed per instance, so only the algorithm's randomness varies.
 - **Why**: A single seed made the SA/GA/Hybrid comparison depend on luck. For example, SA on $n = 50$ ranges from $-9$ to $-12$. Three sizes were too few points for a scaling chart.
 
-## 2026-11-19 — Algorithm 3: Simulated Annealing with Pivot Moves & Corner Flips
+## 2026-11-19 — Algorithm 3: Simulated Annealing with Pivot Moves & Corner Flips (move mix updated 2026-12-02, see "Pull moves" below)
 - **What**: Stochastic local search using the Metropolis-Hastings criterion ($P(\text{accept}) = e^{-\Delta E / T}$) with 70% Madras-Sokal Pivot moves and 30% local corner flips (crankshaft moves).
 - **Why**: Pivot moves provide large ergodic jumps across folding conformational space, preventing the search from getting trapped in shallow local minima, while corner flips perform fine-grained local compactification.
 - **Complexity**: Time $\mathcal{O}(K \cdot n)$ where $K$ is total temperature steps; Space $\mathcal{O}(n)$ to store current and candidate coordinates.
@@ -42,7 +42,7 @@
 - **Complexity**: Time $\mathcal{O}(G \cdot P \cdot n)$ where $G$ is generations and $P$ is population size; Space $\mathcal{O}(P \cdot n)$.
 - **Alternatives tried / rejected**: Pure random walk GA without collision penalties resulted in invalid conformations. Adding heavy collision penalty allowed smooth gradient guidance toward valid compact states.
 
-## 2026-11-19 — Algorithm 5: Hybrid Memetic Algorithm (GA + SA Local Polish)
+## 2026-11-19 — Algorithm 5: Hybrid Memetic Algorithm (GA + SA Local Polish) (replaced 2026-12-02 by GA → Beam → SA, see below)
 - **What**: Combined multi-stage pipeline: GA executes broad global exploration across generations to locate optimal topological basins, followed by a low-temperature Simulated Annealing quenching phase that polishes the structure to local optimality.
 - **Why**: Directly addresses the exploration vs exploitation trade-off: GA provides robust exploration without premature stagnation, while SA guarantees rapid local descent.
 - **Complexity**: Time $\mathcal{O}(G_{eff} \cdot P \cdot n + K_{sa} \cdot n)$; Space $\mathcal{O}(P \cdot n)$.
@@ -55,3 +55,11 @@
 - **Constraint**: a partial fold's bounding box only grows, so Beam Search and B&B can prune a too-wide partial fold safely (`pruned_constraint`). SA, GA and the hybrid treat a fold outside the box as an invalid configuration.
 - **Valid / invalid counts**: every generated candidate is counted: tree children, SA proposals, GA chromosomes, baseline samples. A corner flip at a residue that is not a corner creates no configuration, so it is not counted.
 - **Limitation**: with `compactness > 0`, B&B's bound covers only the contact term, so optimality is not claimed.
+
+## 2026-12-02 — Pull moves in SA, and the hybrid rebuilt as GA → Beam Search → SA
+- **Problem**: the first hybrid (GA → short SA with pivots) was worse than plain SA (n = 50: -7.4 vs -10.8). There were two causes. Its SA phase was about 8 times shorter. And pivot moves cannot change a compact fold: almost every tail rotation collides. A test confirmed this: giving SA 30,000 proposals from Beam Search's fold still never improved it.
+- **Pull moves** (Lesh, Mitzenmacher & Whitesides 2003): residue i moves to a free cell L next to p[i+1] and diagonal to p[i]; residue i-1 moves to the fourth corner C of that square; earlier residues follow the chain until it is connected again (both directions). Only two cells must be free, so the move works inside compact folds. `lattice.apply_pull_move`, fuzz-tested for validity. SA now uses 35% pivot / 50% pull / 15% corner. Plain SA improved: n = 18 from -5.8 to -7.6, n = 50 from -10.8 to -12.4 (same 6840 proposals).
+- **New hybrid** (the pipeline the brief suggests): GA (P 40, G 35) → Beam Search (W 40) → pool, deduplicate, keep the 3 lowest-energy folds → SA from each with pull moves, T0 = 2, the same total SA budget as plain SA. The result is never worse than Beam Search (its best fold is a start; a test checks this).
+- **Effect**: best (or tied-best) mean energy among the heuristics on all 5 lengths, std 0 across seeds; the optimum -8 on n = 18 in every seed. Cost: about 2.4 times plain SA's time.
+- **Variants tried**: k = 1, 3, 5 starts; T0 = 1, 2, 5; SA budget 6840 vs 30,000. k = 3 with T0 = 2 was the most robust; k = 1 found -14 once on n = 50 but did worse on n = 18.
+- **Limitation**: on n ≥ 24 the SA phase does not improve Beam Search's fold.

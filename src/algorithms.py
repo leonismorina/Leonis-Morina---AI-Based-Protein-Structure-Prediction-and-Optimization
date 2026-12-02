@@ -314,11 +314,14 @@ def beam_search(instance: dict, meter, beam_width: int = 40) -> dict:
 
     coords = None
     contacts = -1
+    final = []
     if beam and len(beam[0][0]) == n:
         best = max(beam, key=lambda s: s[2])
         coords, contacts = best[0], best[2]
         meter.record(energy(instance, coords))
-    return _result("beam_search", instance, coords, counts, clock, contacts_found=contacts, **stats)
+        final = [s[0] for s in beam]          # every complete fold left in the beam (for the hybrid)
+    return _result("beam_search", instance, coords, counts, clock, contacts_found=contacts,
+                   final_beam=final, **stats)
 
 
 # ============================================================================
@@ -434,8 +437,11 @@ def branch_and_bound(instance: dict, meter, node_limit: int = 300_000) -> dict:
 
 def _anneal(instance: dict, meter, start: Coords, rng: random.Random, counts: dict, clock: Clock,
             t_start: float, t_min: float, alpha: float, steps_per_temp: int, pivot_prob: float,
-            record_start: bool) -> Tuple[Coords, float]:
-    """Metropolis annealing from a valid fold, using pivot moves and corner flips.
+            record_start: bool, pull_prob: float = 0.0) -> Tuple[Coords, float]:
+    """Metropolis annealing from a valid fold, using pivot moves, pull moves and corner flips.
+
+    Move mix: pivot with probability pivot_prob, pull move with probability pull_prob,
+    corner flip otherwise.
 
     Every move keeps the chain connected; a move whose result overlaps itself (or breaks the
     box constraint) is counted as an invalid configuration and rejected, so the current fold
@@ -453,10 +459,13 @@ def _anneal(instance: dict, meter, start: Coords, rng: random.Random, counts: di
     while temp > t_min and not clock.over():
         for _ in range(steps_per_temp):
             meter.count()
-            if rng.random() < pivot_prob and n > 3:
+            r = rng.random()
+            if r < pivot_prob and n > 3:
                 pivot_idx = rng.randint(0, n - 2)
                 angle_choice = rng.randint(0, 2)
                 candidate = lattice.apply_pivot_move(current, pivot_idx, angle_choice)
+            elif r < pivot_prob + pull_prob:
+                candidate = lattice.apply_pull_move(current, rng.randint(0, n - 1), rng.randint(0, 3))
             else:
                 corner_idx = rng.randint(1, n - 2)
                 if not lattice.is_corner(current, corner_idx):   # no flip possible: no configuration
@@ -503,12 +512,16 @@ def simulated_annealing(
     alpha: float = 0.98,
     steps_per_temp: int = 30,
     seed: Optional[int] = None,
+    pivot_prob: float = 0.35,
+    pull_prob: float = 0.50,
 ) -> dict:
-    """Simulated Annealing on HP Protein Folding using Pivot & Corner-flip moves.
+    """Simulated Annealing on HP Protein Folding using pivot, pull and corner-flip moves.
 
     Features:
     - Validity preservation: only self-avoiding configurations are accepted.
-    - Perturbations: Madras-Sokal Pivot Move (70%) and Corner Flip (30%).
+    - Perturbations: Madras-Sokal pivot move (35%: large jumps, good while the fold is open),
+      pull move (50%: local, still works inside compact folds where pivots collide) and
+      corner flip (15%).
     - Metropolis criterion: accept worsening moves with probability exp(-delta_E / T).
     """
     if seed is None:
@@ -521,7 +534,7 @@ def simulated_annealing(
     if start is None:
         return _result("simulated_annealing", instance, None, counts, clock)
     best, _ = _anneal(instance, meter, start, rng, counts, clock, t_start, t_min, alpha,
-                      steps_per_temp, pivot_prob=0.70, record_start=True)
+                      steps_per_temp, pivot_prob=pivot_prob, record_start=True, pull_prob=pull_prob)
     return _result("simulated_annealing", instance, best, counts, clock)
 
 
@@ -637,39 +650,68 @@ def genetic_algorithm(
 
     final_best = max(population, key=lambda ind: ind["fitness"])
     final_coords = final_best["coords"] if final_best["valid"] else None
-    return _result("genetic_algorithm", instance, final_coords, counts, clock)
+    survivors = [ind["coords"] for ind in population if ind["valid"]]   # valid folds of the last generation
+    return _result("genetic_algorithm", instance, final_coords, counts, clock, final_population=survivors)
 
 
 # ============================================================================
-# 6. Algorithm 5 (Advanced/Optional): Hybrid Memetic Algorithm (GA + SA Polish)
+# 6. Algorithm 5 (Advanced): Hybrid pipeline  GA -> Beam Search -> Simulated Annealing
 # ============================================================================
 
 def hybrid_memetic(
-    instance: dict, meter, seed: Optional[int] = None
+    instance: dict, meter, seed: Optional[int] = None, k: int = 3, sa_budget: int = 6840,
+    t_start: float = 2.0,
 ) -> dict:
-    """Hybrid Memetic Algorithm:
-    Stage 1: Genetic Algorithm runs for global exploration (at most 60% of the time limit).
-    Stage 2: Simulated Annealing local search polishes the best solution
-             using pivot moves and corner flips to achieve lowest energy.
+    """Hybrid pipeline from the brief: GA -> candidate structures -> Beam Search -> keep the
+    strongest -> Simulated Annealing -> final structure.
+
+    Stage 1 (explore, at most 40% of the time limit): a Genetic Algorithm (P = 40, G = 35);
+            its valid survivors are candidate structures from many different basins.
+    Stage 2 (construct): Beam Search (W = 40) adds its final beam: compact, contact-rich folds.
+    Stage 3 (select): pool both, remove duplicates, keep the k = 3 lowest-energy candidates.
+    Stage 4 (exploit): Simulated Annealing from each of the k candidates, sharing the SAME
+            proposal budget as plain SA (6840 in total), with a cooler start (T0 = 2) because the
+            candidates are already good, and pull moves so compact folds can still change.
+
+    The final fold is never worse than Beam Search's (its best fold is one of the starts and SA
+    keeps the best seen). Time O(G P n + W n^2 + K n), space O(P n + W n).
     """
     if seed is None:
         seed = instance.get("seed", 42)
     rng = random.Random(seed)
     clock = Clock(instance)
-    # Stage 1: GA with moderate generations
-    ga_result = genetic_algorithm(
-        instance, meter, pop_size=40, generations=35, seed=seed, clock=Clock(instance, share=0.6)
-    )
-    counts = {"valid": ga_result["valid_configs"], "invalid": ga_result["invalid_configs"]}
 
-    initial_coords = ga_result["coords"] if ga_result["valid"] else _valid_start(instance, rng)
-    if initial_coords is None:
-        return _result("hybrid_memetic", instance, None, counts, clock)
+    ga = genetic_algorithm(instance, meter, pop_size=40, generations=35, seed=seed,
+                           clock=Clock(instance, share=0.4))
+    beam = beam_search(instance, meter)
+    counts = {"valid": ga["valid_configs"] + beam["valid_configs"],
+              "invalid": ga["invalid_configs"] + beam["invalid_configs"]}
 
-    # Stage 2: SA Polish with focused cooling
-    best, _ = _anneal(instance, meter, initial_coords, rng, counts, clock, t_start=2.0, t_min=0.05,
-                      alpha=0.92, steps_per_temp=20, pivot_prob=0.65, record_start=False)
-    return _result("hybrid_memetic", instance, best, counts, clock)
+    pool, seen = [], set()
+    for coords in ga["final_population"] + beam["final_beam"]:
+        key = tuple(coords)
+        if key not in seen and is_valid(instance, coords):
+            seen.add(key)
+            pool.append(coords)
+    if not pool:
+        start = _valid_start(instance, rng)
+        if start is None:
+            return _result("hybrid_memetic", instance, None, counts, clock)
+        pool = [start]
+    pool.sort(key=lambda c: energy(instance, c))
+    starts = pool[:k]
+
+    steps_per_temp = 30
+    temps = max(1, sa_budget // len(starts) // steps_per_temp)
+    alpha = (0.05 / t_start) ** (1 / temps)            # cooling that spends exactly the budget
+    best, best_e = None, float("inf")
+    for start in starts:
+        coords, e = _anneal(instance, meter, start, rng, counts, clock, t_start=t_start, t_min=0.05,
+                            alpha=alpha, steps_per_temp=steps_per_temp, pivot_prob=0.35,
+                            record_start=best is None, pull_prob=0.50)
+        if e < best_e:
+            best, best_e = coords, e
+    return _result("hybrid_memetic", instance, best, counts, clock, candidates=len(pool))
 
 
 # ============================================================================

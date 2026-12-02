@@ -155,10 +155,10 @@ def create_study_guide():
         "\"Profesor, projekti im trajton parashikimin dhe optimizimin e strukturës 2D të proteinave në modelin HP të Dill-it. "
         "Meqenëse gjetja e konformacionit me energji minimale në rrjetë është problem NP-plotë me rritje eksponenciale 3^(n-2), "
         "kemi implementuar dhe krahasuar 5 algoritme kërkimi plus një baseline të rastësishëm: Beam Search, Branch & Bound ekzakt me kufi të pranueshëm (pariteti + shkalla e nyjes), "
-        "Simulated Annealing me lëvizje pivot (Madras-Sokal), Algoritëm Gjenetik dhe një Algoritëm Hibrid Memetik (GA + SA). "
+        "Simulated Annealing me lëvizje pivot dhe pull, Algoritëm Gjenetik, dhe një hibrid GA → Beam Search → SA, sipas pipeline-it të sugjeruar në detyrë. "
         "Për të ulur hapësirën e kërkimit përdorëm lëvizje relative (heqin rrotullimet), thyerjen e simetrisë pasqyrore, krasitjen e përplasjeve dhe kufirin e paritetit bipartit. "
         "Branch & Bound është i vetmi që e PROVON optimumin: -8 për n = 18, pas vetëm 32 mijë nyjesh nga rreth 22 milionë sekuenca; dhe për n = 24 gjen -9, optimumin e njohur në literaturë. "
-        "Për vargje të gjata, Beam Search jep cilësinë më të mirë për sekondë, ndërsa SA është metoda stokastike më e fortë. Çdo algoritëm i rastësishëm u testua me 5 seed.\""
+        "Hibridi ka energjinë mesatare më të mirë ndër heuristikat në të 5 gjatësitë, me devijim standard 0, dhe te n = 18 gjen gjithmonë optimumin. Çdo algoritëm i rastësishëm u testua me 5 seed.\""
     )
 
     # -------------------------------------------------------------
@@ -227,10 +227,10 @@ def create_study_guide():
 
     add_h2("C) Algoritmi 3: Simulated Annealing (Metropolis-Hastings)")
     add_p("Kërkim lokal stokastik që nis nga një temperaturë e lartë T_0 dhe ftohet gradualisht me T = α·T (α=0.98). "
-          "Lëvizjet modifikuese janë: 70% Madras-Sokal Pivot Move (rrotullim 90°/180° i bishtit të zinxhirit rreth një nyje) dhe 30% Corner-Flip (kthim i qosheve). "
+          "Lëvizjet modifikuese janë: 35% Pivot (rrotullim 90°/180° i bishtit rreth një nyje, kërcim i madh), 50% Pull Move (mbetja i kalon në një qelizë të lirë diagonale dhe pjesa tjetër e zinxhirit e ndjek; punon edhe brenda palosjeve kompakte) dhe 15% Corner-Flip. "
           "Nëse ΔE <= 0 lëvizja pranohet; nëse ΔE > 0 pranohet me probabilitet P = exp(-ΔE / T).", bold_prefix="Ideja: ")
     add_p("Koha: O(K · n), ku K është numri total i iteracioneve të temperaturës. Hapësira: O(n) për ruajtjen e konformacionit aktual dhe kandidat.", bold_prefix="Kompleksiteti: ")
-    add_p("Pse është metoda stokastike më e fortë? Lëvizjet pivot janë ergodike dhe lejojnë kërcime globale në hapësirë konformacionale, duke shmangur bllokimin në minimumet lokale.", bold_prefix="Përparësia: ")
+    add_p("Pivot-i jep kërcime të mëdha, por brenda një palosjeje kompakte pothuajse çdo rrotullim përplaset. Pull move-t e zgjidhin këtë: me to SA u përmirësua nga -5.8 në -7.6 (n = 18) dhe nga -10.8 në -12.4 (n = 50), me të njëjtin numër propozimesh.", bold_prefix="Pse pull moves? ")
 
     add_h2("D) Algoritmi 4: Genetic Algorithm (GA)")
     add_p("Popullatë me P=50 individë ku çdo individ përfaqësohet nga një kromozom i lëvizjeve relative (F, L, R). "
@@ -238,10 +238,12 @@ def create_study_guide():
           "Për të udhëhequr kërkimin drejt ecjeve valide, konformacionet me përplasje ndëshkohen me penalizim të rëndë fitness-i.", bold_prefix="Ideja: ")
     add_p("Koha: O(G · P · n), ku G është numri i gjeneratave (60), P madhësia e popullatës (50). Hapësira: O(P · n).", bold_prefix="Kompleksiteti: ")
 
-    add_h2("E) Algoritmi 5 (Avancuar): Hybrid Memetic Algorithm (GA + SA Polish)")
-    add_p("Pipelinë hibride me dy faza: Faza 1 përdor GA për eksplorim global të gjerë në hapësirën e kërkimit; "
-          "Faza 2 merr individin më të mirë dhe aplikon një shuarje lokale të shpejtë me Simulated Annealing për të arritur fundin e luginës energjetike.", bold_prefix="Ideja: ")
-    add_p("Koha: O(G_ga · P · n + K_sa · n). Është më i shpejtë dhe më i mirë se GA e pastër (n = 50: -7.4 kundrejt -5.4), por mbetet pas SA-së së pastër (-10.8), sepse faza e tij SA është rreth 8 herë më e shkurtër. Ky është rezultat negativ i ndershëm.", bold_prefix="Kompleksiteti: ")
+    add_h2("E) Algoritmi 5 (Avancuar): Hibridi GA → Beam Search → Simulated Annealing")
+    add_p("Pipeline-i i sugjeruar në detyrë: (1) GA (P = 40, G = 35) jep kandidatë nga shumë basene të ndryshme; (2) Beam Search (W = 40) shton palosje kompakte; "
+          "(3) bashkohen, hiqen dublikatat dhe mbahen 3 kandidatët me energjinë më të ulët; (4) SA me pivot + pull + corner nis nga secili kandidat (T0 = 2), me të njëjtin buxhet total si SA e thjeshtë (6840 propozime).", bold_prefix="Ideja: ")
+    add_p("Koha: O(G·P·n + W·n² + K·n). Hapësira: O(P·n + W·n).", bold_prefix="Kompleksiteti: ")
+    add_p("Mesatarja më e mirë ndër heuristikat në të 5 gjatësitë, me devijim standard 0. Te n = 18 gjen gjithmonë optimumin -8. Nuk është kurrë më keq se Beam Search, sepse zgjidhja e Beam-it është një nga pikënisjet. Kostoja: rreth 2.4 herë koha e SA-së (1.65 s kundrejt 0.70 s te n = 50). "
+          "Versioni i parë (GA → SA e shkurtër, vetëm me pivot) ishte më keq se SA e thjeshtë. Pas ridizajnimit, hibridi i përmirëson komponentët e vet.", bold_prefix="Rezultati: ")
 
     # -------------------------------------------------------------
     # SECTION 5: REZULTATET DHE TABELA KRAHASUESE
@@ -257,30 +259,30 @@ def create_study_guide():
     # Table of results
     headers = ["Algoritmi", "Instanca", "E mesatare (më e mira)", "Std", "Koha (s)", "Memory (MB)", "Krasitja (%)", "Prerje nga kufiri"]
     data_rows = [
-        ["Baseline", "n = 12", "-3.6 (-4)", "0.49", "0.08 s", "0.00 MB", "0.0 %", "0"],
-        ["Beam Search", "n = 12", "-5.0", "0.0", "0.12 s", "0.15 MB", "38.28 %", "0"],
-        ["Branch & Bound", "n = 12", "-5.0 (Opt)", "0.0", "0.09 s", "0.11 MB", "38.33 %", "0"],
-        ["Simulated Annealing", "n = 12", "-4.6 (-5)", "0.49", "0.39 s", "0.00 MB", "36.23 %", "0"],
-        ["Genetic Algorithm", "n = 12", "-4.8 (-5)", "0.4", "0.42 s", "0.05 MB", "19.1 %", "0"],
-        ["Hybrid Memetic", "n = 12", "-4.6 (-5)", "0.49", "0.24 s", "0.03 MB", "27.61 %", "0"],
-        ["Baseline", "n = 18", "-5.0 (-6)", "0.63", "0.08 s", "0.00 MB", "0.0 %", "0"],
+        ["Baseline", "n = 12", "-3.6 (-4)", "0.49", "0.04 s", "0.01 MB", "0.0 %", "0"],
+        ["Beam Search", "n = 12", "-5.0", "0.0", "0.06 s", "0.17 MB", "38.28 %", "0"],
+        ["Branch & Bound", "n = 12", "-5.0 (Opt)", "0.0", "0.06 s", "0.12 MB", "38.33 %", "0"],
+        ["Simulated Annealing", "n = 12", "-4.8 (-5)", "0.4", "0.35 s", "0.01 MB", "36.15 %", "0"],
+        ["Genetic Algorithm", "n = 12", "-4.8 (-5)", "0.4", "0.46 s", "0.06 MB", "19.1 %", "0"],
+        ["Hybrid GA-Beam-SA", "n = 12", "-5.0 (-5)", "0.0", "0.58 s", "0.12 MB", "34.77 %", "0"],
+        ["Baseline", "n = 18", "-5.0 (-6)", "0.63", "0.05 s", "0.00 MB", "0.0 %", "0"],
         ["Beam Search", "n = 18", "-6.0", "0.0", "0.11 s", "0.12 MB", "39.12 %", "0"],
-        ["Branch & Bound", "n = 18", "-8.0 (Opt)", "0.0", "1.04 s", "0.12 MB", "65.99 %", "51142"],
-        ["Simulated Annealing", "n = 18", "-5.8 (-6)", "0.4", "0.36 s", "0.00 MB", "37.84 %", "0"],
-        ["Genetic Algorithm", "n = 18", "-5.6 (-6)", "0.49", "0.50 s", "0.06 MB", "28.74 %", "0"],
-        ["Hybrid Memetic", "n = 18", "-6.0 (-6)", "0.0", "0.30 s", "0.04 MB", "33.41 %", "0"],
-        ["Baseline", "n = 24", "-4.6 (-5)", "0.49", "0.08 s", "0.01 MB", "0.0 %", "0"],
-        ["Beam Search", "n = 24", "-8.0", "0.0", "0.21 s", "0.20 MB", "39.41 %", "0"],
-        ["Branch & Bound", "n = 24", "-9.0", "0.0", "9.86 s", "0.20 MB", "66.56 %", "473709"],
-        ["Simulated Annealing", "n = 24", "-7.6 (-8)", "0.49", "0.48 s", "0.01 MB", "38.49 %", "0"],
-        ["Genetic Algorithm", "n = 24", "-6.4 (-8)", "1.02", "0.63 s", "0.09 MB", "36.49 %", "0"],
-        ["Hybrid Memetic", "n = 24", "-6.4 (-7)", "0.49", "0.30 s", "0.05 MB", "36.81 %", "0"],
-        ["Baseline", "n = 50", "-6.4 (-7)", "0.49", "0.26 s", "0.01 MB", "0.69 %", "0"],
-        ["Beam Search", "n = 50", "-13.0", "0.0", "0.84 s", "0.36 MB", "39.76 %", "0"],
-        ["Branch & Bound", "n = 50", "-13.0", "0.0", "16.28 s", "0.36 MB", "66.4 %", "473179"],
-        ["Simulated Annealing", "n = 50", "-10.8 (-12)", "1.17", "0.86 s", "0.01 MB", "40.35 %", "0"],
-        ["Genetic Algorithm", "n = 50", "-5.4 (-7)", "0.8", "1.35 s", "0.43 MB", "47.68 %", "0"],
-        ["Hybrid Memetic", "n = 50", "-7.4 (-9)", "1.02", "0.60 s", "0.23 MB", "44.53 %", "0"],
+        ["Branch & Bound", "n = 18", "-8.0 (Opt)", "0.0", "1.27 s", "0.12 MB", "65.99 %", "51142"],
+        ["Simulated Annealing", "n = 18", "-7.6 (-8)", "0.49", "0.37 s", "0.01 MB", "37.77 %", "0"],
+        ["Genetic Algorithm", "n = 18", "-5.6 (-6)", "0.49", "0.49 s", "0.07 MB", "28.74 %", "0"],
+        ["Hybrid GA-Beam-SA", "n = 18", "-8.0 (-8)", "0.0", "0.68 s", "0.13 MB", "37.66 %", "0"],
+        ["Baseline", "n = 24", "-4.6 (-5)", "0.49", "0.07 s", "0.01 MB", "0.0 %", "0"],
+        ["Beam Search", "n = 24", "-8.0", "0.0", "0.17 s", "0.20 MB", "39.41 %", "0"],
+        ["Branch & Bound", "n = 24", "-9.0", "0.0", "10.36 s", "0.20 MB", "66.56 %", "473709"],
+        ["Simulated Annealing", "n = 24", "-8.0 (-9)", "0.63", "0.43 s", "0.01 MB", "37.63 %", "0"],
+        ["Genetic Algorithm", "n = 24", "-6.4 (-8)", "1.02", "0.53 s", "0.10 MB", "36.49 %", "0"],
+        ["Hybrid GA-Beam-SA", "n = 24", "-8.0 (-8)", "0.0", "0.85 s", "0.21 MB", "38.33 %", "0"],
+        ["Baseline", "n = 50", "-6.4 (-7)", "0.49", "0.18 s", "0.01 MB", "0.69 %", "0"],
+        ["Beam Search", "n = 50", "-13.0", "0.0", "0.60 s", "0.36 MB", "39.76 %", "0"],
+        ["Branch & Bound", "n = 50", "-13.0", "0.0", "13.00 s", "0.36 MB", "66.4 %", "473179"],
+        ["Simulated Annealing", "n = 50", "-12.4 (-13)", "0.49", "0.70 s", "0.01 MB", "38.73 %", "0"],
+        ["Genetic Algorithm", "n = 50", "-5.4 (-7)", "0.8", "0.79 s", "0.44 MB", "47.68 %", "0"],
+        ["Hybrid GA-Beam-SA", "n = 50", "-13.0 (-13)", "0.0", "1.65 s", "0.40 MB", "40.24 %", "0"],
     ]
 
     tbl = doc.add_table(rows=len(data_rows) + 1, cols=len(headers))
@@ -335,13 +337,13 @@ def create_study_guide():
          "Lëvizjet absolute kanë simetri rrotulluese 4-fishe (0°, 90°, 180°, 270°) që krijojnë 4 sekuenca identike për të njëjtën strukturë fizike. Lëvizjet relative e eliminojnë këtë simetri dhe pamundësojnë kthimin e menjëhershëm 180° mbrapa, duke ulur hapësirën e kërkimit nga 4^(n-1) në 3^(n-2). Rregulli \"kthesa e parë jo-F duhet të jetë L\" heq edhe simetrinë pasqyrore (faktor 2)."),
 
         ("Pse lëvizjet e pivot-it (Madras-Sokal) janë më të mira se mutacioni i thjeshtë?",
-         "Nëse ndryshojmë një drejtim në mes të vargut, të gjitha nyjet pasuese zhvendosen dhe përplasen me pjesën e parë me probabilitet mbi 95%. Lëvizja e pivot-it zgjedh një nyje dhe rrotullon rigidisht të gjithë bishtin me 90° ose 180°. Kjo ruan lidhjet e brendshme, ka shkallë të lartë pranimi të ecjes SAW dhe lejon kërcime ergodike për të dalë nga minimumet lokale."),
+         "Nëse ndryshojmë një drejtim në mes të vargut, të gjitha nyjet pasuese zhvendosen dhe përplasen me pjesën e parë me probabilitet mbi 95%. Lëvizja e pivot-it zgjedh një nyje dhe rrotullon rigidisht të gjithë bishtin me 90° ose 180°. Kjo ruan lidhjet e brendshme dhe lejon kërcime të mëdha për të dalë nga minimumet lokale. Por brenda një palosjeje kompakte pivot-i përplaset pothuajse gjithmonë, prandaj shtuam edhe pull moves (Lesh et al. 2003), që kërkojnë vetëm dy qeliza të lira."),
 
         ("Si funksionon kriteri Metropolis-Hastings në Simulated Annealing?",
          "Nëse një lëvizje e re përmirëson energjinë (ΔE <= 0), ajo pranohet gjithmonë. Nëse e përkeqëson (ΔE > 0), ajo pranohet me probabilitet P = exp(-ΔE / T). Në temperatura të larta algoritmi pranon edhe lëvizje të këqija për të eksploruar territorin; në temperatura të ulëta sillet si kërkim zbritës (greedy)."),
 
-        ("Çfarë përparësie ka Algoritmi Hibrid Memetik ndaj Algoritmit Gjenetik?",
-         "GA eksploron gjerësisht, por nuk zbret mirë deri në fund të një baseni. Hibridi merr individin më të mirë të GA-së dhe e lëmon me SA (pivot/flip). Te n = 50 hibridi del më mirë se GA (-7.4 kundrejt -5.4), por më keq se SA e pastër (-10.8), sepse faza e tij SA ka rreth 880 propozime, kundrejt 6840 të SA-së. Hapi tjetër do të ishte t'i jepej SA-së së hibridit i njëjti buxhet."),
+        ("A e përmirëson hibridi rezultatin, siç pyet detyra?",
+         "Po, pas ridizajnimit. Versioni i parë (GA → SA e shkurtër) ishte më keq se SA e thjeshtë, sepse faza SA ishte 8 herë më e shkurtër dhe pivot-i nuk e lëviz dot një palosje kompakte. Versioni i ri: GA → Beam Search → 3 kandidatët më të fortë → SA me pull moves, me të njëjtin buxhet SA. Rezultati: mesatarja më e mirë ndër heuristikat në të 5 gjatësitë, devijim standard 0, dhe optimumi -8 te n = 18 në çdo seed. Kostoja është rreth 2.4 herë koha e SA-së."),
 
         ("Sa krasit kufiri në Branch & Bound?",
          "Ndarja bëhet sipas arsyes. Te n = 24, B&B preu 473,709 degë me kufi, 126,624 për shkak të përplasjeve dhe 1,069 me beam-in e warm start-it. Te Beam Search, rreth 75% e prerjeve vijnë nga prerja e beam-it, e cila NUK është reduktim i sigurt. Versioni i parë i projektit e paraqiste gabimisht këtë si krasitje me kufi: kontrolli i kufirit nuk aktivizohej kurrë. Kjo u rregullua dhe tani ka test që e kontrollon."),
@@ -353,10 +355,10 @@ def create_study_guide():
          "Për ta provuar -9 duhet të tregojë që asnjë degë nuk arrin -10. Kufiri i paritetit thotë -11, pra është 2 kontakte shumë optimist, kështu që shumë degë nuk priten dhe 300,000 nyje nuk mjaftojnë. Kjo është rritja eksponenciale O(3^(n-2)) në praktikë. Një kufi më i ngushtë do të krasiste më shumë."),
 
         ("Cili algoritëm arriti energjinë më të mirë dhe pse?",
-         "Varet nga gjatësia. Për vargje të shkurtra (n <= 24), B&B është më i miri: provon optimumin për 12 dhe 18 dhe gjen -9 për 24. Për vargje të gjata (n = 36, 50), Beam Search gjeti energjinë më të mirë (-9, -13) shumë shpejt. SA është metoda stokastike më e fortë (n = 50: mesatarisht -10.8, më e mira -12), falë lëvizjeve pivot."),
+         "B&B është i vetmi që e provon optimumin (n = 12, 18) dhe gjen -9 te n = 24. Ndër heuristikat, hibridi GA → Beam → SA ka mesataren më të mirë në të gjitha gjatësitë (n = 50: -13, i barabartë me Beam Search). SA me pull moves është metoda stokastike e vetme më e fortë (n = 50: mesatarisht -12.4)."),
 
         ("Pse përdorët 5 seed?",
-         "SA, GA, Hybrid dhe Baseline janë të rastësishme. Me një seed mund të kesh fat: SA te n = 50 jep nga -9 deri në -12 (std 1.17). Me 5 seed raportojmë mesataren, më të mirën dhe devijimin standard, kështu që krahasimi është i drejtë."),
+         "SA, GA, Hybrid dhe Baseline janë të rastësishme. Me një seed mund të kesh fat: GA te n = 24 jep nga -5 deri në -8 (std 1.02), SA nga -7 deri në -9. Me 5 seed raportojmë mesataren, më të mirën dhe devijimin standard, kështu që krahasimi është i drejtë."),
         ("Cili është funksioni i energjisë dhe çfarë përfshin?",
          "E(S) = E_interaction + E_collision + E_structure = c · (numri i kontakteve H-H) + λ · (numri i mbivendosjeve) + w · R_g². "
          "E_interaction është tërheqja midis mbetjeve H fqinje që nuk janë të njëpasnjëshme në varg (c = -1). E_collision është penalizimi për dy mbetje në të njëjtën qelizë (λ = 1000): "
