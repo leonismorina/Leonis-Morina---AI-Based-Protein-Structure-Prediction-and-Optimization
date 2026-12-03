@@ -72,3 +72,8 @@
 ## 2026-12-03 — Shared search tree and a guided demo
 - **What**: the branching step that Beam Search and Branch & Bound both used (extend a fold by F/L/R; cut mirror copies, overlaps and folds outside the box) was written twice. It now lives once, in `src/algorithms/tree.py` (`children()`). Both algorithms are shorter, and it is visible that they search the same tree and differ only in what they keep (the best 40 per level vs. everything the bound cannot rule out). The results are identical to before (checked run by run, including B&B on n = 24).
 - **Demo**: `python tasks.py demo` walks through the project on the 12-residue protein `PHPHPHPPHPHP`: the model, the size of the search space, brute force (59,049 sequences) vs Beam Search (-2) vs B&B (-4, proven, 163 nodes), the three local moves on a real fold, and SA's temperature schedule.
+
+## 2026-12-03 — Unused helper files removed
+- **What**: `assets/vsi` came with the whole VSI toolkit: the problem statements of 17 other course projects, starter templates for other project types, AI-agent instruction files, and modules this project never calls (project catalog, CLI, ESA data download, diagram templates, Pareto fronts, the generic experiment runner). They were removed. What is left is only what the project uses: `measure.py` (the `Meter`: time, memory, counts), `plots.py` and `report.py` (charts and `docs/REPORT.md`), `check.py` with `progress.py` and `data.py` (the requirements checklist).
+- **Also**: `.gitignore` lost entries for files this project never creates (`CONTEXT.md`, `data/`, `official/`). Nothing in `src/` or `tests/` changed; all tests pass and every `tasks.py` command still runs.
+

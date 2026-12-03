@@ -2,11 +2,7 @@ __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
-**/.pytest_cache/
-data/
 results/
-CONTEXT.md
 
-official/
-
+# the nested clone inside the GitHub Desktop folder
 Leonis-Morina---AI-Based-Protein-Structure-Prediction-and-Optimization/

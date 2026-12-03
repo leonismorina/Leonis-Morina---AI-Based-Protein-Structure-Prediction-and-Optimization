@@ -71,7 +71,7 @@ src/
 tests/                          42 tests (correctness, optimality, limits, input/output)
 docs/                           problem, decisions, results report, figures
 results/                        raw experiment output (CSV, not committed)
-assets/vsi/                     helper library: time/memory measurement and charts
+assets/vsi/                     helper library (not written by me): time/memory measurement, charts, report table
 tasks.py                        the commands from section 1
 ```
 
