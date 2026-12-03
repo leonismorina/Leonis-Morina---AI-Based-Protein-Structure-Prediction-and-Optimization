@@ -13,7 +13,7 @@ import lattice
 
 @pytest.fixture
 def small_instance():
-    return generator.make_instance("small", seed=42)
+    return generator.make_instance("n12", seed=42)
 
 
 @pytest.mark.parametrize(
@@ -24,7 +24,7 @@ def small_instance():
         "branch_and_bound",
         "simulated_annealing",
         "genetic_algorithm",
-        "hybrid_memetic",
+        "hybrid",
     ],
 )
 def test_all_algorithms_run_and_valid(algo_name, small_instance):
@@ -113,5 +113,5 @@ def test_hybrid_never_worse_than_beam_search():
         inst = generator.make_instance(size, seed=0)
         beam = algorithms.beam_search(inst, Meter())
         for seed in range(3):
-            hybrid = algorithms.hybrid_memetic(dict(inst, seed=seed), Meter())
+            hybrid = algorithms.hybrid(dict(inst, seed=seed), Meter())
             assert hybrid["valid"] and hybrid["energy"] <= beam["energy"]

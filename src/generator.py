@@ -8,24 +8,21 @@ consecutive in the chain contributes -1 to the energy.
 from __future__ import annotations
 
 import random
-from typing import Dict, List, Tuple
 
 import lattice
 
 AMINO_ACIDS = "ACDEFGHIKLMNPQRSTVWY"
 HYDROPHOBIC = set("AVILMFWC")  # Standard classification
 
-SIZES = {"small": 12, "medium": 24, "large": 36, "huge": 50}
-# Experiment ladder: named by chain length so scaling charts read left -> right as n grows.
-SIZES.update({f"n{n}": n for n in (12, 18, 24, 36, 50)})
+# Experiment instances, named by chain length so charts read left -> right as n grows.
+SIZES = {f"n{n}": n for n in (12, 18, 24, 36, 50)}
 
-# Standard literature HP benchmark sequences (Dill et al.)
+# Fixed HP test sequences (n = 50 has none: it is generated at random from the seed).
+# The 24-mer is the classic Unger & Moult (1993) benchmark, whose known optimum is -9.
 BENCHMARKS = {
     12: "HPHPPHHPHPPH",
     18: "HPHPPHHPHPPHPHHPPH",
-    20: "HPPHPPHPPHPPHPPHPPHP",
     24: "HHPPHPPHPPHPPHPPHPPHPPHH",
-    25: "PPHPPHHPPPPHHPPPPHHPPPHHH",
     36: "PPPPPPHHPPHPPHPPHPPHPPHPPHHPPPPHPHHP",
 }
 
@@ -59,20 +56,3 @@ def make_instance(size: str, seed: int = 0) -> dict:
         "hp": hp_seq,
         "theoretical_lower_bound": theoretical_bound,
     }
-
-
-def coordinates(moves: str, start: Tuple[int, int] = (0, 0)) -> List[Tuple[int, int]]:
-    """Relative 2D moves ('F', 'L', 'R') or absolute ('U', 'D', 'L', 'R') -> coordinates."""
-    if set(moves).issubset({"F", "L", "R"}):
-        return lattice.relative_to_coordinates(moves, start)
-    return lattice.absolute_to_coordinates(moves, start)
-
-
-def is_valid(coords: List[Tuple[int, int]]) -> bool:
-    """Self-avoiding walk check."""
-    return lattice.is_valid_walk(coords)
-
-
-def hp_energy(hp: str, coords: List[Tuple[int, int]]) -> int:
-    """Standard HP energy (lower is better). Penalty 10^6 for invalid folds."""
-    return int(lattice.hp_energy(hp, coords, collision_penalty=1_000_000.0))

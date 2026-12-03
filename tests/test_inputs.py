@@ -58,7 +58,7 @@ def test_time_limit_is_respected(name):
     assert result["valid"]                                   # and still returns a full fold
 
 
-@pytest.mark.parametrize("name", ["beam_search", "branch_and_bound", "simulated_annealing", "hybrid_memetic"])
+@pytest.mark.parametrize("name", ["beam_search", "branch_and_bound", "simulated_annealing", "hybrid"])
 def test_box_constraint_is_respected(name):
     inst = _inst("HPHPPHHPHPPHPHHPPH", constraints={"max_side": 5}, time_limit=2)
     result = algorithms.ALGORITHMS[name](inst, Meter())

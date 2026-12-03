@@ -15,8 +15,7 @@ Key concepts:
 
 from __future__ import annotations
 
-import math
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Tuple
 
 # Absolute 2D cardinal directions
 DIR_VECTORS: Dict[str, Tuple[int, int]] = {
@@ -133,17 +132,6 @@ def radius_of_gyration_sq(coords: List[Tuple[int, int]]) -> float:
     mean_x = sum(c[0] for c in coords) / n
     mean_y = sum(c[1] for c in coords) / n
     return sum((c[0] - mean_x) ** 2 + (c[1] - mean_y) ** 2 for c in coords) / n
-
-
-def bounding_box_area(coords: List[Tuple[int, int]]) -> int:
-    """Area of minimal enclosing rectangle around coordinates."""
-    if not coords:
-        return 0
-    xs = [c[0] for c in coords]
-    ys = [c[1] for c in coords]
-    width = max(xs) - min(xs) + 1
-    height = max(ys) - min(ys) + 1
-    return width * height
 
 
 def bounding_box_sides(coords: List[Tuple[int, int]]) -> Tuple[int, int]:
