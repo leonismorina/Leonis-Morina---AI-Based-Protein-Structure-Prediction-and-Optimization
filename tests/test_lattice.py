@@ -1,8 +1,6 @@
 """Unit tests for lattice representation, moves, validity check, and HP energy."""
 
-import pytest
 import lattice
-import generator
 
 
 def test_relative_and_absolute_coordinates():

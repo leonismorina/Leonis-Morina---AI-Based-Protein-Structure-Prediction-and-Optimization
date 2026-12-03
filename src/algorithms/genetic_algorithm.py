@@ -69,7 +69,7 @@ def genetic_algorithm(
     if best_individual["valid"]:
         meter.record(best_energy)
 
-    for gen in range(generations):
+    for _ in range(generations):
         if clock.over():
             break
         # Sort by fitness descending

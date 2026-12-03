@@ -40,7 +40,8 @@ Requires Python 3.10+.
 
 ```bash
 python tasks.py setup      # install matplotlib + pytest
-python tasks.py test       # run the 41 tests
+python tasks.py test       # run the 42 tests
+python tasks.py demo       # guided tour on one small protein (start here)
 python tasks.py fold --sequence ACDEFGHIKLMNPQRSTVWY     # fold one protein with every algorithm
 python tasks.py run        # all experiments: n = 12..50, 5 seeds (about 3 minutes)
 python tasks.py plots      # charts -> docs/figures/, full table -> docs/REPORT.md
@@ -56,6 +57,7 @@ src/
 ├── generator.py                test proteins (H/P sequences)
 ├── algorithms/                 one file per algorithm
 │   ├── common.py               energy function, constraints, time limit, result format
+│   ├── tree.py                 the search tree shared by Beam Search and B&B (the F/L/R step)
 │   ├── baseline.py             random sampling
 │   ├── beam_search.py          Beam Search
 │   ├── branch_and_bound.py     exact Branch & Bound
@@ -63,9 +65,10 @@ src/
 │   ├── genetic_algorithm.py    Genetic Algorithm
 │   └── hybrid.py               GA → Beam Search → SA
 ├── fold.py                     the program: fold one protein you give it (section 8)
+├── demo.py                     guided tour: model, search space, brute force vs B&B, moves, SA
 ├── run.py                      the experiments (section 9)
 └── visualizer.py               picture of a fold (PNG)
-tests/                          41 tests (correctness, optimality, limits, input/output)
+tests/                          42 tests (correctness, optimality, limits, input/output)
 docs/                           problem, decisions, results report, figures
 results/                        raw experiment output (CSV, not committed)
 assets/vsi/                     helper library: time/memory measurement and charts
@@ -118,6 +121,11 @@ A fold is stored in two equivalent ways ([`src/lattice.py`](src/lattice.py)):
 
 Invalid structures (two residues in one cell) are detected with `is_valid_walk` and are never accepted as
 results.
+
+**A small example** (`python tasks.py demo`, protein `PHPHPHPPHPHP`, $n = 12$): brute force checks all
+$3^{10} = 59{,}049$ move sequences (30,073 of them valid) in 0.4 s and finds energy $-4$. Beam Search finds
+only $-2$. Branch & Bound finds $-4$ and **proves** it after expanding just 163 nodes (0.006 s), because the
+bound cuts 245 branches and overlaps cut 180.
 
 ---
 

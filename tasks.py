@@ -2,6 +2,7 @@
 
     python tasks.py setup      install the dependencies (matplotlib, pytest)
     python tasks.py test       run the tests
+    python tasks.py demo       guided tour on one small protein: model, search space, B&B, moves, SA
     python tasks.py fold ...   fold ONE protein you give it (see src/fold.py or README) -> structure + metrics
     python tasks.py run        run every algorithm on n = 12..50 with 5 seeds -> results/*.csv (about 3 min)
     python tasks.py plots      charts from results/ -> docs/figures/, full results table -> docs/REPORT.md
@@ -33,6 +34,11 @@ def test(args):
     sys.exit(subprocess.call([sys.executable, "-m", "pytest", "-q", *(args or ["tests"])]))
 
 
+def demo(args):
+    from demo import main
+    main(args)
+
+
 def fold(args):
     from fold import main
     main(args)
@@ -54,7 +60,7 @@ def check(_):
     run_check("docs/REQUIREMENTS.md")
 
 
-COMMANDS = {f.__name__: f for f in (setup, test, fold, run, plots, check)}
+COMMANDS = {f.__name__: f for f in (setup, test, demo, fold, run, plots, check)}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
