@@ -22,6 +22,12 @@ import matplotlib.pyplot as plt
 RESULTS = Path("results")
 COST = {"seconds": "time (s)", "peak_mb": "peak memory (MB)", "evaluated": "states / solutions evaluated",
         "pruned": "states pruned", "pruned_pct": "search space pruned (%)"}
+# readable names on the charts (anything not listed is shown as it is)
+NAMES = {"baseline": "Baseline (random)", "beam_search": "Beam Search", "branch_and_bound": "Branch & Bound",
+         "simulated_annealing": "Simulated Annealing", "genetic_algorithm": "Genetic Algorithm", "hybrid": "Hybrid"}
+QUALITY = {"energy": "energy, mean of 5 seeds (lower is better)", "energy_best": "best energy of 5 seeds (lower is better)",
+           "energy_std": "energy std over 5 seeds", "contacts": "H-H contacts (higher is better)"}
+XLABEL = "protein (n = number of residues)"
 
 
 def _rows(path: Path) -> list[dict]:
@@ -35,7 +41,7 @@ def _style(ax, title: str, xlabel: str, ylabel: str) -> None:
     ax.set_ylabel(ylabel)
     ax.grid(True, alpha=0.3)
     if ax.get_legend_handles_labels()[0]:
-        ax.legend()
+        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), frameon=False)   # outside: never covers data
 
 
 def _save(fig, name: str) -> Path:
@@ -72,15 +78,15 @@ def _table(rows: list[dict], metric: str):
 def scaling(metric: str, csv_path: Path = RESULTS / "metrics.csv") -> Path:
     """Cost metric per instance (instances in run order, e.g. small -> large), one line per algorithm."""
     instances, algos, value = _table(_rows(csv_path), metric)
-    fig, ax = plt.subplots(figsize=(7, 4))
+    fig, ax = plt.subplots(figsize=(9, 4))
     all_vals = []
     for algo in algos:
         ys = [value.get((inst, algo)) for inst in instances]
-        ax.plot(instances, ys, marker="o", label=algo)
+        ax.plot(instances, ys, marker="o", label=NAMES.get(algo, algo))
         all_vals += [y for y in ys if y]
     if all_vals and min(all_vals) > 0 and max(all_vals) / min(all_vals) > 100:
         ax.set_yscale("log")
-    _style(ax, f"Scaling: {COST.get(metric, metric)}", "instance", COST.get(metric, metric))
+    _style(ax, f"Scaling: {COST.get(metric, metric)}", XLABEL, COST.get(metric, metric))
     return _save(fig, f"scaling_{metric}.png")
 
 
@@ -88,26 +94,36 @@ def metric_bars(metric: str, csv_path: Path = RESULTS / "metrics.csv") -> Path:
     """Grouped bar chart of one quality metric per instance and algorithm."""
     instances, algos, value = _table(_rows(csv_path), metric)
     width = 0.8 / max(len(algos), 1)
-    fig, ax = plt.subplots(figsize=(7, 4))
+    fig, ax = plt.subplots(figsize=(9, 4))
     for i, algo in enumerate(algos):
         ax.bar([x + i * width for x in range(len(instances))], [value.get((inst, algo), 0) for inst in instances],
-               width, label=algo)
+               width, label=NAMES.get(algo, algo))
     ax.set_xticks([x + width * (len(algos) - 1) / 2 for x in range(len(instances))], instances)
-    _style(ax, f"{metric} by instance and algorithm", "instance", metric)
+    label = QUALITY.get(metric, metric)
+    _style(ax, label[0].upper() + label[1:], XLABEL, label)
     return _save(fig, f"quality_{metric}.png")
 
 
 def convergence(csv_path: Path = RESULTS / "history.csv") -> list[Path]:
-    """Best value over time, one chart per instance, one line per algorithm."""
+    """Best value so far over time, one chart per instance, one line per algorithm.
+
+    The line is the running best (an algorithm with restarts, like the hybrid, records each restart's own
+    improvements). A dot marks the final value, so an algorithm with a single record is visible too.
+    """
     series = defaultdict(lambda: defaultdict(list))
     for r in _rows(csv_path):
         series[r["instance"]][r["algorithm"]].append((float(r["seconds"]), float(r["value"])))
     outs = []
     for inst, algos in series.items():
-        fig, ax = plt.subplots(figsize=(7, 4))
+        fig, ax = plt.subplots(figsize=(9, 4))
         for algo, pts in algos.items():
-            ax.step([p[0] for p in pts], [p[1] for p in pts], where="post", label=algo)
-        _style(ax, f"Convergence — {inst}", "time (s)", "best value")
+            best, ys = float("inf"), []
+            for _, v in pts:
+                best = min(best, v)
+                ys.append(best)
+            line, = ax.step([p[0] for p in pts], ys, where="post", label=NAMES.get(algo, algo))
+            ax.plot(pts[-1][0], ys[-1], "o", color=line.get_color())
+        _style(ax, f"Convergence on {inst} (first seed)", "time (s)", "best energy so far (lower is better)")
         outs.append(_save(fig, f"convergence_{inst}.png"))
     return outs
 

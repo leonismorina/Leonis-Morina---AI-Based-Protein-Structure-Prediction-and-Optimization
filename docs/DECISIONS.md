@@ -77,3 +77,7 @@
 - **What**: `assets/vsi` came with the whole VSI toolkit: the problem statements of 17 other course projects, starter templates for other project types, AI-agent instruction files, and modules this project never calls (project catalog, CLI, ESA data download, diagram templates, Pareto fronts, the generic experiment runner). They were removed. What is left is only what the project uses: `measure.py` (the `Meter`: time, memory, counts), `plots.py` and `report.py` (charts and `docs/REPORT.md`), `check.py` with `progress.py` and `data.py` (the requirements checklist).
 - **Also**: `.gitignore` lost entries for files this project never creates (`CONTEXT.md`, `data/`, `official/`). Nothing in `src/` or `tests/` changed; all tests pass and every `tasks.py` command still runs.
 
+
+## 2026-12-07 — Easier-to-read charts
+- **Problem**: in the charts the legend covered bars and lines (e.g. Branch & Bound and SA on n = 18), the names were code names (`beam_search`), and the convergence chart for the hybrid went *up* from -8 to -7, because each of its SA restarts records its own improvements.
+- **Change** (`assets/vsi/plots.py`): the legend is placed outside the plot, algorithms and axes have readable names ("lower is better"), and the convergence line is the running best with a dot at the final value (so Beam Search, which records one value, is visible). The data did not change; only the drawing did.
